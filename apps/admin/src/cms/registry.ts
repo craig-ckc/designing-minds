@@ -8,7 +8,7 @@
    Reference Field, Value List.
    ------------------------------------------------------------------------- */
 
-import type { AdminCollection, FieldOption } from './types'
+import type { AdminCollection, AdminRecord, FieldOption } from './types'
 
 /**
  * The publish-workflow status (see cms/publish-state.ts). The editor header
@@ -31,6 +31,8 @@ const boolOptions = (on: string, off: string): FieldOption[] => [
   { label: off, value: 'false' },
 ]
 const literalOptions = (values: string[]): FieldOption[] => values.map((value) => ({ label: value, value }))
+/** A physical product charged once per letter of one question's answer (set by “Charge per letter”). */
+const perLetterPricing = (record: AdminRecord): boolean => record.productType === 'physical' && record.pricingMode === 'per_character'
 
 /* --------------------------------- Products ---------------------------- */
 
@@ -57,7 +59,16 @@ const products: AdminCollection = {
     { key: 'shortDescription', label: 'Short description', type: 'textarea' },
     { key: 'fullDescription', label: 'Full description', type: 'richText', helpText: 'Rich text, stored as Markdown and rendered on the product page.' },
 
-    { key: 'priceZar', label: 'Price (ZAR)', type: 'number', helpText: 'For a product priced per letter, this is the price of one letter.' },
+    {
+      key: 'priceZar', label: 'Price (ZAR)', type: 'number',
+      labelFor: (r) => (perLetterPricing(r) ? 'Price per letter (ZAR)' : 'Price (ZAR)'),
+      helpTextFor: (r) => {
+        if (r.productType !== 'physical') return undefined
+        return perLetterPricing(r)
+          ? 'Charged once for each letter in the answer to the question with “Charge per letter” turned on.'
+          : 'The price of one item. To charge per letter instead, turn on “Charge per letter” on a personalisation question.'
+      },
+    },
     { key: 'salePriceZar', label: 'Sale price (ZAR)', type: 'number', nullable: true, helpText: 'Leave empty for no sale. Must be lower than the regular price.' },
     { key: 'saleStartsAt', label: 'Sale starts (South African time)', type: 'datetime', timezone: 'Africa/Johannesburg', helpText: 'Optional. Leave empty to start when published.' },
     { key: 'saleEndsAt', label: 'Sale ends (South African time)', type: 'datetime', timezone: 'Africa/Johannesburg', helpText: 'Optional. The regular price returns at this time.' },
@@ -71,7 +82,9 @@ const products: AdminCollection = {
     { key: 'year', label: 'Year', type: 'select', valueList: 'years', required: true, visibleWhen: (r) => r.productType !== 'physical' },
     { key: 'marks', label: 'Marks', type: 'number', nullable: true, visibleWhen: (r) => r.productType !== 'physical' },
     { key: 'subjects', label: 'Subject', type: 'multiReference', valueList: 'subjects', required: true, maxSelected: 1, visibleWhen: (r) => r.productType !== 'physical' },
-    { key: 'pricingMode', label: 'Pricing method', type: 'select', options: [{ label: 'One price per item', value: 'fixed' }, { label: 'Price per letter', value: 'per_character' }], required: true, helpText: 'For a price per letter, turn on “Charge per letter” on the name question below; the price is then charged once per letter.', visibleWhen: (r) => r.productType === 'physical' },
+    /* Not placed in any section: "Charge per letter" on a personalisation
+       question sets the pricing method, the charged question and its letters. */
+    { key: 'pricingMode', label: 'Pricing method', type: 'select', options: [{ label: 'One price per item', value: 'fixed' }, { label: 'Price per letter', value: 'per_character' }], required: true, visibleWhen: (r) => r.productType === 'physical' },
     { key: 'pricingFieldKey', label: 'Personalisation field key', type: 'text', required: true, helpText: 'Must match the key of the text personalization question charged by letter, for example “name”.', visibleWhen: (r) => r.productType === 'physical' && r.pricingMode === 'per_character' },
     { key: 'billableCharacters', label: 'Letters that add to the price', type: 'textarea', required: true, helpText: 'Enter the exact letters that are charged. Other characters remain free.', visibleWhen: (r) => r.productType === 'physical' && r.pricingMode === 'per_character' },
     { key: 'weightGrams', label: 'Weight (grams)', type: 'number', nullable: true, visibleWhen: (r) => r.productType === 'physical' },
@@ -97,7 +110,7 @@ const products: AdminCollection = {
     { title: 'Basic info', fields: ['productType', 'title', 'slug', 'shortDescription', 'fullDescription'] },
     /* `status` is deliberately absent from every section below: the editor
        header owns it — every save picks one. */
-    { title: 'Pricing & visibility', fields: ['pricingMode', 'priceZar', 'salePriceZar', 'saleStartsAt', 'saleEndsAt', 'sortOrder', 'featured'] },
+    { title: 'Pricing & visibility', fields: ['priceZar', 'salePriceZar', 'saleStartsAt', 'saleEndsAt', 'sortOrder', 'featured'] },
     { title: 'Product details', fields: ['resourceFormat', 'grade', 'term', 'year', 'marks', 'subjects', 'variantOptions', 'variants', 'customizationRules', 'leadTimeDays', 'previewTemplate', 'weightGrams', 'lengthMm', 'widthMm', 'heightMm'] },
     {
       title: 'Files',

@@ -28,8 +28,14 @@ type Props = {
 export function FieldControl({ field, record, collectionId, ctx, onUpdate, disabled }: Props) {
   const value = getPath(record, field.key)
   const inputId = `${record.id}:${field.key}`
+  // Some fields describe themselves per record, e.g. a price that is charged per letter.
+  const shown = {
+    ...field,
+    label: field.labelFor?.(record) ?? field.label,
+    helpText: field.helpTextFor ? field.helpTextFor(record) : field.helpText,
+  }
 
-  return <FieldShell field={field} inputId={inputId}>{renderControl()}</FieldShell>
+  return <FieldShell field={shown} inputId={inputId}>{renderControl()}</FieldShell>
 
   function renderControl(): ReactNode {
     switch (field.type) {

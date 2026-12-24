@@ -61,6 +61,10 @@ type FieldBase = {
   label: string
   required?: boolean
   helpText?: string
+  /** Per-record caption, e.g. "Price per letter (ZAR)" once a question charges per letter. */
+  labelFor?: (record: AdminRecord) => string
+  /** Per-record help text, used instead of `helpText`; returning undefined shows none. */
+  helpTextFor?: (record: AdminRecord) => string | undefined
   /** Hide the field unless the predicate passes (conditional fields/sections). */
   visibleWhen?: (record: AdminRecord) => boolean
 }

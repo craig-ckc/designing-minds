@@ -15,6 +15,29 @@ it.each<AdminField['type']>(['customizationRules', 'physicalVariants', 'variantO
   expect(screen.getAllByRole('button', { name: /^Add / }).length).toBeGreaterThan(0)
 })
 
+it('shows a field’s per-record caption and help, falling back to the static ones', () => {
+  const field = {
+    key: 'priceZar', label: 'Price (ZAR)', type: 'number', helpText: 'Static help',
+    labelFor: (record: { pricingMode?: unknown }) => (record.pricingMode === 'per_character' ? 'Price per letter (ZAR)' : 'Price (ZAR)'),
+    helpTextFor: (record: { pricingMode?: unknown }) => (record.pricingMode === 'per_character' ? 'Charged for each letter.' : undefined),
+  } as AdminField
+  const props = { field, collectionId: 'products', ctx, onUpdate: vi.fn() }
+  const { rerender } = render(<FieldControl {...props} record={{ id: 'product', priceZar: 30, pricingMode: 'per_character' }} />)
+  expect(screen.getByRole('spinbutton', { name: 'Price per letter (ZAR)' })).toBeTruthy()
+  expect(screen.getByText('Charged for each letter.')).toBeTruthy()
+
+  rerender(<FieldControl {...props} record={{ id: 'product', priceZar: 30, pricingMode: 'fixed' }} />)
+  expect(screen.getByRole('spinbutton', { name: 'Price (ZAR)' })).toBeTruthy()
+  // helpTextFor wins over helpText even when it returns nothing.
+  expect(screen.queryByText('Static help')).toBeNull()
+  expect(screen.queryByText('Charged for each letter.')).toBeNull()
+
+  rerender(<FieldControl {...props} field={{ key: 'priceZar', label: 'Price (ZAR)', type: 'number', helpText: 'Static help' } as AdminField}
+    record={{ id: 'product', priceZar: 30 }} />)
+  expect(screen.getByRole('spinbutton', { name: 'Price (ZAR)' })).toBeTruthy()
+  expect(screen.getByText('Static help')).toBeTruthy()
+})
+
 it('makes the boolean state caption activate its named switch', () => {
   const onUpdate = vi.fn()
   const field = { key: 'featured', label: 'Featured', type: 'boolean' } as AdminField

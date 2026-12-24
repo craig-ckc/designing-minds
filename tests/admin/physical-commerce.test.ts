@@ -145,20 +145,36 @@ test('the Products registry keeps digital fields conditional and exposes a physi
   assert.ok(config.fields.some((field) => field.key === 'productType' && field.type === 'select'))
 })
 
-test('physical pricing controls are grouped under Pricing & visibility and stay hidden for digital products', () => {
+test('per-letter pricing has no separate control; "Charge per letter" on a question sets it', () => {
   const config = collectionRegistry.find((collection) => collection.id === 'products')!
   const physicalRecord = asRecord(physical())
   const perLetter = { ...physicalRecord, pricingMode: 'per_character' }
-  // The charged question and its letters are chosen on the question itself
-  // ("Charge per letter"), so only the pricing method sits in this section.
-  assert.deepEqual(config.sections.filter((section) => section.fields.includes('pricingMode')).map((section) => section.title), ['Pricing & visibility'])
-  for (const key of ['pricingFieldKey', 'billableCharacters']) {
+  // The pricing method, the charged question and its letters are all set by
+  // "Charge per letter" on the question, so none of them sits in a section.
+  for (const key of ['pricingMode', 'pricingFieldKey', 'billableCharacters']) {
     assert.deepEqual(config.sections.filter((section) => section.fields.includes(key)), [])
   }
+  // They stay in `fields` for CSV import/export and filters, physical only.
   for (const key of ['pricingMode', 'pricingFieldKey', 'billableCharacters']) {
     const field = config.fields.find((entry) => entry.key === key)!
     assert.equal(field.visibleWhen?.({ ...perLetter, productType: 'digital' }), false)
     assert.equal(field.visibleWhen?.(physicalRecord), key === 'pricingMode')
     assert.equal(field.visibleWhen?.(perLetter), true)
   }
+})
+
+test('the price field names itself per letter only for a physical product charged per letter', () => {
+  const config = collectionRegistry.find((collection) => collection.id === 'products')!
+  const price = config.fields.find((field) => field.key === 'priceZar')!
+  const fixed = asRecord(physical())
+  const perLetter = { ...fixed, pricingMode: 'per_character' }
+  const digital = { ...perLetter, productType: 'digital' }
+  assert.deepEqual(config.sections.filter((section) => section.fields.includes('priceZar')).map((section) => section.title), ['Pricing & visibility'])
+  assert.equal(price.labelFor?.(perLetter), 'Price per letter (ZAR)')
+  assert.equal(price.labelFor?.(fixed), 'Price (ZAR)')
+  assert.equal(price.labelFor?.(digital), 'Price (ZAR)')
+  assert.match(price.helpTextFor?.(perLetter) ?? '', /each letter/)
+  assert.match(price.helpTextFor?.(fixed) ?? '', /turn on “Charge per letter”/)
+  // Digital resources have no personalisation, so the price needs no explanation.
+  assert.equal(price.helpTextFor?.(digital), undefined)
 })
