@@ -139,6 +139,17 @@ await writeFile(path.join(distDir, 'build-info.json'), `${JSON.stringify(buildIn
 
 console.log(`[prerender] Rendered ${routes.length} routes, ${redirects.length} redirects → dist/`)
 
+// Addresses from the previous WordPress shop, limited to targets that exist now.
+const legacy = server.resolveLegacyRedirects(
+  server.LEGACY_REDIRECTS,
+  redirects,
+  routes.map((route) => route.path),
+)
+console.log(`[prerender] ${legacy.active.length} legacy shop redirects`)
+if (legacy.skipped.length > 0) {
+  console.warn(`[prerender] Skipped ${legacy.skipped.length} legacy redirects whose target is not a public page:\n  ${legacy.skipped.join('\n  ')}`)
+}
+
 /* ------------------------ Vercel Build Output API ---------------------- */
 
 if (!functionsOrigin) {
@@ -161,6 +172,7 @@ const config = {
   routes: [
     // 1. Permanent slug redirects (before any static/file handling).
     ...server.redirectRoutes(redirects),
+    ...server.legacyRedirectRoutes(legacy.active),
     // 2. Proxy the API to the functions deployment.
     { src: '/api/(.*)', dest: `${apiOrigin}/api/$1` },
     // 3. build-info.json is polled cross-origin by the admin app to work out
