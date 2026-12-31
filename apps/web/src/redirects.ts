@@ -57,3 +57,35 @@ export function redirectRoutes(redirects: SlugRedirect[]): VercelRoute[] {
     headers: { Location: redirect.toPath },
   }))
 }
+
+/**
+ * Resolve the previous shop's addresses against the current site. A target that
+ * has since been renamed follows its slug redirect, so visitors get one hop
+ * instead of a chain. A target that is no longer a public page is skipped, so
+ * the old address stays a 404 rather than redirecting to one.
+ */
+export function resolveLegacyRedirects(
+  legacy: Readonly<Record<string, string>>,
+  slugRedirects: SlugRedirect[],
+  publicPaths: Iterable<string>,
+): { active: Array<{ fromPath: string; toPath: string }>; skipped: string[] } {
+  const renamed = new Map(slugRedirects.map((redirect) => [redirect.fromPath, redirect.toPath]))
+  const live = new Set(publicPaths)
+  const active: Array<{ fromPath: string; toPath: string }> = []
+  const skipped: string[] = []
+  for (const [fromPath, target] of Object.entries(legacy)) {
+    const toPath = renamed.get(target) ?? target
+    if (live.has(toPath)) active.push({ fromPath, toPath })
+    else skipped.push(fromPath)
+  }
+  return { active, skipped }
+}
+
+/** WordPress addresses ended in a slash, so match with and without one. */
+export function legacyRedirectRoutes(redirects: Array<{ fromPath: string; toPath: string }>): VercelRoute[] {
+  return redirects.map(({ fromPath, toPath }) => ({
+    src: toSrc(fromPath).replace(/\$$/, '/?$'),
+    status: 301,
+    headers: { Location: toPath },
+  }))
+}

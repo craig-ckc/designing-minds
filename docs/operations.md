@@ -130,7 +130,7 @@ Every catalogue record (products, bundles, FAQs, testimonials) has a status — 
 2. Product slug changes record old URL to new URL in `slug_redirects`; a redirect only activates once the new slug is live.
 3. The top-bar **Publish** button appears when something is Queued or Archived-but-live (or a previous publish's build never landed), and the admin clicks it.
 4. Functions validates admin access, runs `public.publish_site_content()` (Queued → live, Archived → removed, one transaction), then calls `VERCEL_WEB_DEPLOY_HOOK_URL`.
-5. Web rebuild fetches the public CMS snapshot, prerenders indexable routes, emits sitemap/robots/redirects, and deploys.
+5. Web rebuild fetches the public CMS snapshot, prerenders indexable routes, emits sitemap/robots/redirects, and deploys. Addresses from the previous WordPress shop redirect from the fixed list in `apps/web/src/legacy-redirects.ts`; any whose target is not a public page are skipped and named in the build log.
 6. The admin polls `POST /api/admin/publish-status` (Vercel REST API) and the site's `build-info.json`, showing Queued → Building → Live, or Failed with a link to the build log.
 
 Local web build:
